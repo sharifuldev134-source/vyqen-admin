@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getAccessToken } from "../redux/auth";
 import { AdminProvider, useAdmin } from "../context/AdminContext";
 import { Sidebar } from "../components/Sidebar";
 import { Header } from "../components/Header";
@@ -75,6 +77,16 @@ function AdminDashboardContent() {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
+  const [authed, setAuthed] = useState(false);
+
+  useEffect(() => {
+    if (getAccessToken()) setAuthed(true);
+    else router.replace("/login");
+  }, [router]);
+
+  if (!authed) return null;
+
   return (
     <AdminProvider>
       <AdminDashboardContent />

@@ -204,6 +204,14 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             prodsRes.data.map((p: any) => ({
               ...p,
               id: p._id || p.id,
+              category:
+                typeof p.category === "object" && p.category
+                  ? p.category.name
+                  : p.category,
+              categoryId:
+                typeof p.category === "object" && p.category
+                  ? p.category._id
+                  : p.categoryId,
               title: p.title || p.name,
               name: p.title || p.name,
               image: p.images?.[0] || p.image,
