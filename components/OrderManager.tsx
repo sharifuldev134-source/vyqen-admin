@@ -329,11 +329,13 @@ export function OrderManager() {
         <div className="p-12 text-center bg-[#180e07] rounded-3xl border border-orange-500/20 space-y-3">
           <ShoppingCartIcon className="w-10 h-10 text-stone-600 mx-auto" />
           <h4 className="text-base text-stone-300 font-serif">
-            No orders found
+            {orders.length === 0 ? "No data here" : "No orders found"}
           </h4>
-          <p className="text-xs text-stone-500 max-w-sm mx-auto">
-            Try adjusting your search query or filter settings.
-          </p>
+          {orders.length > 0 && (
+            <p className="text-xs text-stone-500 max-w-sm mx-auto">
+              Try adjusting your search query or filter settings.
+            </p>
+          )}
         </div>
       )}
 

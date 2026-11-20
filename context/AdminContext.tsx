@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useAppDispatch } from "../redux/hooks";
-import { adminApi } from "../redux/api/adminApi";
+import { adminApi, useGetOrdersQuery, useUpdateOrderMutation } from "../redux/api/adminApi";
 import { normalizeOrder } from "../utils/normalizeOrder";
 import {
   Category,
@@ -17,7 +17,6 @@ import {
 import {
   INITIAL_CATEGORIES,
   INITIAL_PRODUCTS,
-  INITIAL_ORDERS,
   INITIAL_INQUIRIES,
 } from "../data/initialData";
 import { checkBackendHealth, BackendApi } from "../services/api";
@@ -117,7 +116,16 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   // States
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  // Orders come straight from GET /order/get-all (independent of the health check)
+  const { data: ordersRes } = useGetOrdersQuery({ limit: 1000 });
+  const [updateOrderApi] = useUpdateOrderMutation();
+  useEffect(() => {
+    if (ordersRes?.success && Array.isArray(ordersRes.data)) {
+      setOrders(ordersRes.data.map(normalizeOrder));
+    }
+  }, [ordersRes]);
   const [inquiries, setInquiries] = useState<ContactInquiry[]>(INITIAL_INQUIRIES);
 
   // Toast timer helper
@@ -139,9 +147,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
       const storedProds = localStorage.getItem("vyqen_products");
       if (storedProds) setProducts(JSON.parse(storedProds));
-
-      const storedOrders = localStorage.getItem("vyqen_orders");
-      if (storedOrders) setOrders(JSON.parse(storedOrders));
 
       const storedInqs = localStorage.getItem("vyqen_inquiries");
       if (storedInqs) setInquiries(JSON.parse(storedInqs));
@@ -170,12 +175,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("vyqen_products", JSON.stringify(products));
     } catch {}
   }, [products]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("vyqen_orders", JSON.stringify(orders));
-    } catch {}
-  }, [orders]);
 
   useEffect(() => {
     try {
@@ -272,7 +271,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const resetToInitialData = () => {
     setCategories(INITIAL_CATEGORIES);
     setProducts(INITIAL_PRODUCTS);
-    setOrders(INITIAL_ORDERS);
+    setOrders([]);
     setInquiries(INITIAL_INQUIRIES);
     localStorage.removeItem("vyqen_categories");
     localStorage.removeItem("vyqen_products");
@@ -430,33 +429,48 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     dispatch(adminApi.util.invalidateTags(["Inquiry"]));
   };
 
-  const updateOrderStatus = (id: string, status: OrderStatus) => {
+  // PATCH /order/update-status/:id  body: { orderStatus?, paymentStatus? }
+  const patchOrder = async (
+    id: string,
+    body: { orderStatus?: OrderStatus; paymentStatus?: PaymentStatus },
+    successMsg: string
+  ) => {
+    const target = orders.find((o) => o.id === id || o._id === id);
+    if (!target) return;
+    const previous = orders;
+    // optimistic update
     setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id === id || o._id === id) {
-          showToast(`Order #${o.orderNumber} status changed to "${status}"`);
-          if (isBackendConnected) {
-            BackendApi.updateOrder(id, { orderStatus: status }).then(refreshOrderStats);
-          }
-          return { ...o, orderStatus: status, updatedAt: new Date().toISOString() };
-        }
-        return o;
-      })
+      prev.map((o) =>
+        o.id === id || o._id === id
+          ? { ...o, ...body, updatedAt: new Date().toISOString() }
+          : o
+      )
+    );
+    try {
+      await updateOrderApi({ id: target._id || id, body }).unwrap();
+      showToast(successMsg);
+      refreshOrderStats();
+    } catch {
+      setOrders(previous);
+      showToast(`Failed to update order #${target.orderNumber}`, "error");
+    }
+  };
+
+  const updateOrderStatus = (id: string, status: OrderStatus) => {
+    const o = orders.find((x) => x.id === id || x._id === id);
+    patchOrder(
+      id,
+      { orderStatus: status },
+      `Order #${o?.orderNumber} status changed to "${status}"`
     );
   };
 
   const updatePaymentStatus = (id: string, paymentStatus: PaymentStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id === id || o._id === id) {
-          showToast(`Order #${o.orderNumber} payment marked as "${paymentStatus}"`);
-          if (isBackendConnected) {
-            BackendApi.updateOrder(id, { paymentStatus }).then(refreshOrderStats);
-          }
-          return { ...o, paymentStatus, updatedAt: new Date().toISOString() };
-        }
-        return o;
-      })
+    const o = orders.find((x) => x.id === id || x._id === id);
+    patchOrder(
+      id,
+      { paymentStatus },
+      `Order #${o?.orderNumber} payment marked as "${paymentStatus}"`
     );
   };
 
