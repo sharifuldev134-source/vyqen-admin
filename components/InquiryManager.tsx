@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useAdmin } from "../context/AdminContext";
+import { useGetInquiryQuery } from "../redux/api/adminApi";
 import { ContactInquiry, InquiryStatus } from "../types/admin";
 import {
   MessageSquareIcon,
@@ -29,9 +30,19 @@ export function InquiryManager() {
 
   const [localSearch, setLocalSearch] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
-  const [activeInquiry, setActiveInquiry] = useState<ContactInquiry | null>(
+  const [selectedInquiry, setActiveInquiry] = useState<ContactInquiry | null>(
     null
   );
+  // Fetch full details from /contactus/get-single/:id; show list copy until it arrives
+  const { data: detailRes } = useGetInquiryQuery(
+    selectedInquiry?.id || selectedInquiry?._id || "",
+    { skip: !selectedInquiry }
+  );
+  const activeInquiry: ContactInquiry | null = selectedInquiry
+    ? detailRes?.data && detailRes.data._id === selectedInquiry._id
+      ? { ...selectedInquiry, ...detailRes.data, id: detailRes.data._id }
+      : selectedInquiry
+    : null;
   const [deletingInquiry, setDeletingInquiry] = useState<ContactInquiry | null>(
     null
   );
@@ -402,12 +413,16 @@ export function InquiryManager() {
                 </div>
                 <div>
                   <span className="text-stone-500 block text-[10px]">Email</span>
-                  <a
-                    href={`mailto:${activeInquiry.email}`}
-                    className="text-stone-200 hover:underline"
-                  >
-                    {activeInquiry.email || "N/A"}
-                  </a>
+                  {activeInquiry.email ? (
+                    <a
+                      href={`mailto:${activeInquiry.email}`}
+                      className="text-stone-200 hover:underline"
+                    >
+                      {activeInquiry.email}
+                    </a>
+                  ) : (
+                    <span className="text-stone-500">N/A</span>
+                  )}
                 </div>
                 <div className="col-span-2">
                   <span className="text-stone-500 block text-[10px]">

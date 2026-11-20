@@ -43,7 +43,8 @@ export function DashboardOverview({
     useGetDashboardOverviewQuery();
   const overview = overviewRes?.data;
 
-  const totalRevenue = overview?.totalRevenue ?? stats.totalRevenue;
+  const totalOrderAmount = overview?.totalOrderAmount ?? stats.totalRevenue;
+  const deliveredAmount = overview?.deliveredAmount ?? 0;
   const totalOrders = overview?.totalOrders ?? stats.totalOrders;
   const totalProducts = overview?.totalProducts ?? stats.totalProducts;
   const pendingOrders =
@@ -84,12 +85,12 @@ export function DashboardOverview({
   return (
     <div className="space-y-8">
       {/* 1. TOP METRICS GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
         {/* Total Revenue */}
         <div className="relative overflow-hidden bg-gradient-to-br from-[#1f0f07] to-[#150a04] p-6 rounded-3xl border border-orange-500/25 shadow-xl">
           <div className="flex items-center justify-between">
             <span className="text-xs uppercase tracking-widest text-orange-400/90 font-mono">
-              Atelier Revenue
+              Total Order Amount
             </span>
             <div className="w-8 h-8 rounded-xl bg-orange-600/20 border border-orange-500/30 flex items-center justify-center text-orange-400">
               <DollarSignIcon className="w-4 h-4" />
@@ -97,12 +98,29 @@ export function DashboardOverview({
           </div>
           <div className="mt-4 flex items-baseline gap-2">
             <span className="font-serif text-3xl sm:text-4xl font-light text-stone-100">
-              ${totalRevenue.toLocaleString()}
+              ${totalOrderAmount.toLocaleString()}
             </span>
           </div>
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-emerald-400">
-            <TrendingUpIcon className="w-3.5 h-3.5" />
-            <span>+18.4% growth this month</span>
+          <div className="mt-3 text-[11px] text-stone-500">All orders placed</div>
+        </div>
+
+        {/* Delivered Amount */}
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#0f1f12] to-[#0a150c] p-6 rounded-3xl border border-emerald-500/25 shadow-xl">
+          <div className="flex items-center justify-between">
+            <span className="text-xs uppercase tracking-widest text-emerald-400/90 font-mono">
+              Delivered Amount
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <CheckIcon className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <span className="font-serif text-3xl sm:text-4xl font-light text-stone-100">
+              ${deliveredAmount.toLocaleString()}
+            </span>
+          </div>
+          <div className="mt-3 text-[11px] text-emerald-400">
+            {deliveredOrders} delivered orders
           </div>
         </div>
 

@@ -114,7 +114,7 @@ export type ContactInquiry = {
   _id: string;
   id: string;
   name: string;
-  email: string;
+  email?: string;
   phone: string;
   description: string;
   status: InquiryStatus;

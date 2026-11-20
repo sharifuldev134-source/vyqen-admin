@@ -4,7 +4,8 @@ import { baseApi, ApiResponse } from "./baseApi";
 type Res<T = any> = ApiResponse<T>;
 
 export type DashboardOverviewData = {
-  totalRevenue: number;
+  totalOrderAmount: number;
+  deliveredAmount: number;
   totalOrders: number;
   totalProducts: number;
   orderStatusCount: Record<
@@ -19,6 +20,15 @@ export type DailyOrderStat = {
   completedOrders: number;
   cancelledOrders: number;
   date: string;
+};
+
+export type TermsItem = {
+  _id: string;
+  type: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 const crud = (path: string, tag: "Category" | "Product" | "Order" | "Inquiry") => ({
@@ -63,6 +73,35 @@ export const adminApi = baseApi.injectEndpoints({
     getDailyOrderStats: b.query<Res<DailyOrderStat[]>, void>({
       query: () => "/order/daily-stats",
       providesTags: ["Dashboard", "Order"],
+    }),
+
+    getMyProfile: b.query<
+      Res<{
+        _id: string;
+        role: string;
+        name: string;
+        email: string;
+        verified: boolean;
+        image?: string;
+        phone?: string;
+        address?: string;
+        createdAt: string;
+      }>,
+      void
+    >({
+      query: () => "/user/get-user-details",
+      providesTags: ["Profile"],
+    }),
+
+    // PATCH /user/update-profile  multipart: data = JSON {name, phone, address}, image = file
+    updateMyProfile: b.mutation<Res, { name?: string; phone?: string; image?: File | null }>({
+      query: ({ image, ...fields }) => {
+        const body = new FormData();
+        body.append("data", JSON.stringify(fields));
+        if (image) body.append("image", image);
+        return { url: "/user/update-profile", method: "PATCH", body };
+      },
+      invalidatesTags: ["Profile"],
     }),
 
     // Categories
@@ -130,14 +169,40 @@ export const adminApi = baseApi.injectEndpoints({
 
     // Contact inquiries
     getInquiries: b.query<Res<any[]>, Record<string, any> | void>({ ...inquiry.list } as any),
+    getInquiry: b.query<Res<any>, string>({
+      query: (id) => `/contactus/get-single/${id}`,
+      providesTags: ["Inquiry"],
+    }),
     updateInquiry: b.mutation<Res, { id: string; body: any }>(inquiry.update),
     deleteInquiry: b.mutation<Res, string>(inquiry.remove),
+
+    // Settings
+    getSettings: b.query<Res<TermsItem[]>, string>({
+      query: (type) => `/setting/${type}`,
+      providesTags: ["Setting"],
+    }),
+    createSetting: b.mutation<
+      Res,
+      { type: string; title: string; content: string }
+    >({
+      query: (body) => ({ url: "/setting/upsert", method: "POST", body }),
+      invalidatesTags: ["Setting"],
+    }),
+    updateSetting: b.mutation<
+      Res,
+      { id: string; body: { type: string; title: string; content: string } }
+    >({
+      query: ({ id, body }) => ({ url: `/setting/update/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Setting"],
+    }),
   }),
 });
 
 export const {
   useLoginMutation,
   useGetDashboardOverviewQuery,
+  useGetMyProfileQuery,
+  useUpdateMyProfileMutation,
   useGetDailyOrderStatsQuery,
   useGetCategoriesQuery,
   useGetCategoryQuery,
@@ -155,6 +220,10 @@ export const {
   useUpdateOrderMutation,
   useDeleteOrderMutation,
   useGetInquiriesQuery,
+  useGetInquiryQuery,
   useUpdateInquiryMutation,
   useDeleteInquiryMutation,
+  useGetSettingsQuery,
+  useCreateSettingMutation,
+  useUpdateSettingMutation,
 } = adminApi;

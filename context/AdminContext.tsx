@@ -426,6 +426,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     dispatch(adminApi.util.invalidateTags(["Order", "Dashboard"]));
   };
 
+  const refreshInquiries = () => {
+    dispatch(adminApi.util.invalidateTags(["Inquiry"]));
+  };
+
   const updateOrderStatus = (id: string, status: OrderStatus) => {
     setOrders((prev) =>
       prev.map((o) => {
@@ -473,7 +477,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         if (i.id === id || i._id === id) {
           showToast(`Inquiry from "${i.name}" marked as "${status}"`);
           if (isBackendConnected) {
-            BackendApi.updateInquiry(id, { status });
+            BackendApi.updateInquiry(id, { status }).then(refreshInquiries);
           }
           return { ...i, status, updatedAt: new Date().toISOString() };
         }
@@ -488,7 +492,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         if (i.id === id || i._id === id) {
           showToast("Admin notes saved");
           if (isBackendConnected) {
-            BackendApi.updateInquiry(id, { adminNotes });
+            BackendApi.updateInquiry(id, { adminNotes }).then(refreshInquiries);
           }
           return { ...i, adminNotes, updatedAt: new Date().toISOString() };
         }
@@ -503,7 +507,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     showToast(`Inquiry from "${target?.name || id}" removed`, "info");
 
     if (isBackendConnected) {
-      BackendApi.deleteInquiry(id);
+      BackendApi.deleteInquiry(id).then(refreshInquiries);
     }
   };
 
