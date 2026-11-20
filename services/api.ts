@@ -93,10 +93,10 @@ export const BackendApi = {
 
   // Orders
   async getOrders() {
-    return apiRequest<any[]>("/order/get-all");
+    return apiRequest<any[]>("/order/get-all?limit=1000");
   },
   async updateOrder(id: string, payload: any) {
-    return apiRequest<any>(`/order/update/${id}`, {
+    return apiRequest<any>(`/order/update-status/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     });

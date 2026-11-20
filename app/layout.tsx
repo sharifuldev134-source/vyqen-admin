@@ -4,9 +4,9 @@ import "./compiled.css";
 import ReduxProvider from "../redux/ReduxProvider";
 
 export const metadata: Metadata = {
-  title: "VYQEN LUMINAIRE | Executive Admin Atelier",
+  title: "VYQEN | Executive Admin Atelier",
   description:
-    "Management console for Vyqen Luminaire architectural designer lamps, categories, customer orders, and bespoke inquiries.",
+    "Management console for Vyqen products, categories, customer orders, and customer inquiries.",
 };
 
 export default function RootLayout({

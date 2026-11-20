@@ -168,7 +168,7 @@ export function ProductImageUploader({
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
           <label className="text-stone-200 text-xs font-medium block">
-            Upload Luminaire Photos from PC
+            Upload Product Photos from PC
           </label>
           <p className="text-[11px] text-stone-400">
             First photo is the Primary Cover. Second is Hover state. Maximum {maxImages} photos.
@@ -223,7 +223,7 @@ export function ProductImageUploader({
                 <div className="h-36 w-full relative bg-stone-950 flex items-center justify-center overflow-hidden">
                   <img
                     src={imgUrl}
-                    alt={`Luminaire photo ${index + 1}`}
+                    alt={`Product photo ${index + 1}`}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
 
@@ -264,7 +264,7 @@ export function ProductImageUploader({
                   <span className="font-medium text-stone-300">
                     {isPrimary ? (
                       <span className="text-orange-400 font-semibold flex items-center gap-1">
-                        ★ 1. Primary Luminaire
+                        ★ 1. Primary Product
                       </span>
                     ) : isSecondary ? (
                       <span className="text-amber-300">2. Secondary (Hover)</span>
@@ -329,7 +329,7 @@ export function ProductImageUploader({
       ) : (
         <div className="p-3 rounded-2xl bg-stone-900/50 border border-stone-800/80 text-center">
           <p className="text-[11px] text-stone-400">
-            Maximum limit of {maxImages} luminaire photos reached. To replace a photo, remove one of the photos above.
+            Maximum limit of {maxImages} product photos reached. To replace a photo, remove one of the photos above.
           </p>
         </div>
       )}

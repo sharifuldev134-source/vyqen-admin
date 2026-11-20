@@ -204,7 +204,7 @@ export function SettingsView() {
             </h3>
             <p className="text-xs text-stone-400 font-light mt-0.5">
               Reset categories, products, orders, and inquiries back to the
-              initial Vyqen Luminaire showcase seed data.
+              initial Vyqen showcase seed data.
             </p>
           </div>
 

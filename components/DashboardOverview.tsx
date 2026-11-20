@@ -3,6 +3,7 @@
 import React from "react";
 import { useAdmin } from "../context/AdminContext";
 import { useGetDashboardOverviewQuery } from "../redux/api/adminApi";
+import { Spinner } from "./Spinner";
 import {
   DollarSignIcon,
   ShoppingCartIcon,
@@ -38,8 +39,10 @@ export function DashboardOverview({
     updateOrderStatus,
   } = useAdmin();
 
-  const { data: overviewRes } = useGetDashboardOverviewQuery();
+  const { data: overviewRes, isLoading: overviewLoading } =
+    useGetDashboardOverviewQuery();
   const overview = overviewRes?.data;
+
   const totalRevenue = overview?.totalRevenue ?? stats.totalRevenue;
   const totalOrders = overview?.totalOrders ?? stats.totalOrders;
   const totalProducts = overview?.totalProducts ?? stats.totalProducts;
@@ -75,6 +78,8 @@ export function DashboardOverview({
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     )
     .slice(0, 4);
+
+  if (overviewLoading) return <Spinner label="Loading dashboard..." />;
 
   return (
     <div className="space-y-8">
@@ -124,11 +129,11 @@ export function DashboardOverview({
           </div>
         </div>
 
-        {/* Active Luminaires */}
+        {/* Active Products */}
         <div className="bg-[#180e07] p-6 rounded-3xl border border-orange-500/20 shadow-xl">
           <div className="flex items-center justify-between">
             <span className="text-xs uppercase tracking-widest text-stone-400 font-mono">
-              Luminaires
+              Products
             </span>
             <div className="w-8 h-8 rounded-xl bg-orange-950/70 border border-orange-500/30 flex items-center justify-center text-orange-400">
               <PackageIcon className="w-4 h-4" />
@@ -430,7 +435,7 @@ export function DashboardOverview({
                 <p className="text-xs font-medium text-stone-300 mt-1 truncate">
                   {cat.name}
                 </p>
-                <span className="text-[10px] text-stone-500">Luminaires</span>
+                <span className="text-[10px] text-stone-500">Products</span>
               </div>
             );
           })}

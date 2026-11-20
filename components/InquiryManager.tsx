@@ -240,7 +240,7 @@ export function InquiryManager() {
                   {/* Direct Email */}
                   {inq.email && (
                     <a
-                      href={`mailto:${inq.email}?subject=Vyqen%20Luminaire%20Concierge%20Inquiry`}
+                      href={`mailto:${inq.email}?subject=Vyqen%20Inquiry`}
                       className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-300 text-xs flex items-center gap-1.5 transition-colors"
                     >
                       <MailIcon className="w-3.5 h-3.5" />

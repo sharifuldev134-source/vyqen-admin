@@ -4,7 +4,8 @@ export type Category = {
   _id: string;
   id: string;
   name: string;
-  slug: string;
+  slug?: string;
+  type?: string;
   title?: string;
   description?: string;
   designCount?: number;
@@ -33,7 +34,7 @@ export type Product = {
   name: string; // Alias for title
   category: string; // Category name (e.g. "Table Lamp")
   categoryId?: string; // Category ID
-  badge?: "Best Seller" | "Artisan Choice" | "New" | "Limited Edition" | "";
+  badge?: string;
   shortDescription: string;
   fullDescription: string;
   description?: string; // Alias

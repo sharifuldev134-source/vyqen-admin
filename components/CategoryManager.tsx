@@ -2,17 +2,22 @@
 
 import React, { useState } from "react";
 import { useAdmin } from "../context/AdminContext";
+import {
+  useGetCategoriesQuery,
+  useGetCategoryQuery,
+  useUpdateCategoryMutation,
+  useCreateCategoryMutation,
+} from "../redux/api/adminApi";
 import { Category } from "../types/admin";
+import { Spinner } from "./Spinner";
 import {
   LayersIcon,
   PlusIcon,
   EditIcon,
+  EyeIcon,
   TrashIcon,
   SearchIcon,
   XIcon,
-  CheckIcon,
-  EyeIcon,
-  SparklesIcon,
 } from "./Icons";
 
 export function CategoryManager({
@@ -22,19 +27,35 @@ export function CategoryManager({
   isAddModalOpen: boolean;
   setIsAddModalOpen: (open: boolean) => void;
 }) {
+  const { data: categoriesRes, isLoading, isError, refetch } =
+    useGetCategoriesQuery();
+  const categories: Category[] = (categoriesRes?.data ?? []).map((c: Category) => ({
+    ...c,
+    id: c._id,
+    isActive: c.isActive ?? true,
+  }));
   const {
-    categories,
     products,
-    addCategory,
-    updateCategory,
     deleteCategory,
-    toggleCategoryActive,
+    showToast,
     searchTerm,
   } = useAdmin();
 
   const [localSearch, setLocalSearch] = useState("");
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
+  const [updateCategoryApi, { isLoading: isUpdating }] =
+    useUpdateCategoryMutation();
+  const [createCategoryApi, { isLoading: isCreating }] =
+    useCreateCategoryMutation();
+  const [addForm, setAddForm] = useState({ name: "", type: "" });
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const {
+    data: detailRes,
+    isFetching: detailLoading,
+    isError: detailError,
+  } = useGetCategoryQuery(viewingId ?? "", { skip: !viewingId });
+  const detail = detailRes?.data;
 
   // Form State
   const [formData, setFormData] = useState({
@@ -44,8 +65,6 @@ export function CategoryManager({
     description: "",
     displayOrder: 1,
     isActive: true,
-    image: "",
-    accentColor: "#ea580c",
   });
 
   const query = (localSearch || searchTerm).toLowerCase();
@@ -65,17 +84,7 @@ export function CategoryManager({
   };
 
   const handleOpenAdd = () => {
-    setFormData({
-      name: "",
-      slug: "",
-      title: "",
-      description: "",
-      displayOrder: categories.length + 1,
-      isActive: true,
-      image:
-        "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=600&q=80",
-      accentColor: "#ea580c",
-    });
+    setAddForm({ name: "", type: "" });
     setIsAddModalOpen(true);
   };
 
@@ -88,48 +97,54 @@ export function CategoryManager({
       description: cat.description || "",
       displayOrder: cat.displayOrder || 1,
       isActive: cat.isActive,
-      image: cat.image || "",
-      accentColor: cat.accentColor || "#ea580c",
     });
   };
 
-  const handleSaveAdd = (e: React.FormEvent) => {
+  const handleSaveAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) return;
+    const name = addForm.name.trim();
+    if (!name) return;
+    const type = addForm.type.trim();
 
-    addCategory({
-      name: formData.name,
-      slug:
-        formData.slug ||
-        formData.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-"),
-      title: formData.title,
-      description: formData.description,
-      displayOrder: Number(formData.displayOrder),
-      isActive: formData.isActive,
-      image: formData.image,
-      accentColor: formData.accentColor,
-      designCount: 0,
-    });
-
-    setIsAddModalOpen(false);
+    try {
+      await createCategoryApi({ name, ...(type && { type }) }).unwrap();
+      showToast(`Category "${name}" added successfully`);
+      setIsAddModalOpen(false);
+    } catch (err) {
+      const msg = (err as { data?: { message?: string } })?.data?.message;
+      showToast(msg || "Failed to create category", "error");
+    }
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const saveUpdate = async (
+    id: string,
+    body: { name?: string; displayOrder?: number; isActive?: boolean },
+    successMsg: string
+  ) => {
+    try {
+      await updateCategoryApi({ id, body }).unwrap();
+      showToast(successMsg);
+      return true;
+    } catch (err) {
+      const msg = (err as { data?: { message?: string } })?.data?.message;
+      showToast(msg || "Failed to update category", "error");
+      return false;
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCategory || !formData.name) return;
 
-    updateCategory(editingCategory.id || editingCategory._id, {
-      name: formData.name,
-      slug: formData.slug,
-      title: formData.title,
-      description: formData.description,
-      displayOrder: Number(formData.displayOrder),
-      isActive: formData.isActive,
-      image: formData.image,
-      accentColor: formData.accentColor,
-    });
-
-    setEditingCategory(null);
+    const ok = await saveUpdate(
+      editingCategory.id || editingCategory._id,
+      {
+        name: formData.name,
+        isActive: formData.isActive,
+      },
+      "Category updated successfully"
+    );
+    if (ok) setEditingCategory(null);
   };
 
   const handleConfirmDelete = () => {
@@ -140,54 +155,6 @@ export function CategoryManager({
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#1a0d06] p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              Total Categories
-            </span>
-            <LayersIcon className="w-4 h-4 text-orange-400" />
-          </div>
-          <p className="font-serif text-3xl font-light text-stone-100 mt-2">
-            {categories.length}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">
-            Active architectural product lines
-          </p>
-        </div>
-
-        <div className="bg-[#1a0d06] p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              Active In Store
-            </span>
-            <CheckIcon className="w-4 h-4 text-emerald-400" />
-          </div>
-          <p className="font-serif text-3xl font-light text-stone-100 mt-2">
-            {categories.filter((c) => c.isActive).length}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">
-            Visible on frontend navigation
-          </p>
-        </div>
-
-        <div className="bg-[#1a0d06] p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              Linked Products
-            </span>
-            <SparklesIcon className="w-4 h-4 text-amber-400" />
-          </div>
-          <p className="font-serif text-3xl font-light text-stone-100 mt-2">
-            {products.length}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">
-            Luminaires cataloged across lines
-          </p>
-        </div>
-      </div>
-
       {/* Control Bar */}
       <div className="bg-[#1a0d06] p-4 rounded-3xl border border-orange-500/20 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
@@ -213,10 +180,9 @@ export function CategoryManager({
       {/* Categories Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredCategories.map((category) => {
-          const productCount = getProductCountForCategory(
-            category.name,
-            category.id || category._id
-          );
+          const productCount =
+            category.designCount ??
+            getProductCountForCategory(category.name, category.id || category._id);
 
           return (
             <div
@@ -227,26 +193,18 @@ export function CategoryManager({
                   : "bg-stone-950/60 border-stone-800 opacity-75"
               }`}
             >
-              {/* Category Cover Image */}
-              <div className="relative h-44 w-full overflow-hidden bg-stone-950">
-                {category.image ? (
-                  <img
-                    src={category.image}
-                    alt={category.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-stone-900 text-stone-600">
-                    <LayersIcon className="w-12 h-12" />
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#180e07] via-stone-950/40 to-transparent" />
-
+              <div className="relative h-16 w-full bg-gradient-to-br from-orange-950/60 to-stone-950">
                 {/* Status Badge */}
                 <div className="absolute top-3 right-3 flex items-center gap-2">
                   <button
                     onClick={() =>
-                      toggleCategoryActive(category.id || category._id)
+                      saveUpdate(
+                        category.id || category._id,
+                        { isActive: !category.isActive },
+                        `Category "${category.name}" ${
+                          category.isActive ? "hidden" : "activated"
+                        }`
+                      )
                     }
                     className={`px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase border backdrop-blur-md cursor-pointer transition-colors ${
                       category.isActive
@@ -272,7 +230,7 @@ export function CategoryManager({
                       {category.name}
                     </h3>
                     <p className="text-xs text-orange-400/90 font-light mt-0.5">
-                      {category.title || category.slug}
+                      {category.type || "general"}
                     </p>
                   </div>
 
@@ -281,21 +239,26 @@ export function CategoryManager({
                   </span>
                 </div>
 
-                <p className="text-xs text-stone-400 font-light line-clamp-2 leading-relaxed">
-                  {category.description ||
-                    "Curated collection of sculptural lighting designs crafted in atelier."}
-                </p>
-
                 {/* Action Buttons */}
                 <div className="pt-3 border-t border-orange-500/15 flex items-center justify-between">
                   <span className="text-[11px] text-stone-500">
-                    Slug:{" "}
-                    <code className="text-stone-400 font-mono">
-                      /{category.slug}
-                    </code>
+                    Updated:{" "}
+                    <span className="text-stone-400">
+                      {category.updatedAt
+                        ? new Date(category.updatedAt).toLocaleDateString()
+                        : "-"}
+                    </span>
                   </span>
 
                   <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setViewingId(category.id || category._id)}
+                      className="p-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-stone-300 hover:text-orange-300 border border-orange-500/15 transition-colors cursor-pointer"
+                      title="View Details"
+                    >
+                      <EyeIcon className="w-3.5 h-3.5" />
+                    </button>
+
                     <button
                       onClick={() => handleOpenEdit(category)}
                       className="p-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-stone-300 hover:text-orange-300 border border-orange-500/15 transition-colors cursor-pointer"
@@ -319,7 +282,17 @@ export function CategoryManager({
         })}
       </div>
 
-      {filteredCategories.length === 0 && (
+      {isLoading && <Spinner label="Loading categories..." />}
+      {isError && (
+        <p className="text-center text-xs text-red-400">
+          Failed to load categories.{" "}
+          <button onClick={() => refetch()} className="underline cursor-pointer">
+            Retry
+          </button>
+        </p>
+      )}
+
+      {!isLoading && !isError && filteredCategories.length === 0 && (
         <div className="p-12 text-center bg-[#180e07] rounded-3xl border border-orange-500/20 space-y-3">
           <LayersIcon className="w-10 h-10 text-stone-600 mx-auto" />
           <h4 className="text-base text-stone-300 font-serif">
@@ -361,116 +334,28 @@ export function CategoryManager({
                 <input
                   required
                   type="text"
-                  placeholder="e.g. Sculptural Chandelier"
-                  value={formData.name}
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    setFormData({
-                      ...formData,
-                      name,
-                      slug: name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-"),
-                    });
-                  }}
+                  placeholder="e.g. Gaming Console"
+                  value={addForm.name}
+                  onChange={(e) =>
+                    setAddForm({ ...addForm, name: e.target.value })
+                  }
                   className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-orange-500"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="text-stone-300 block mb-1.5 font-medium">
-                    URL Slug
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="sculptural-chandelier"
-                    value={formData.slug}
-                    onChange={(e) =>
-                      setFormData({ ...formData, slug: e.target.value })
-                    }
-                    className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-orange-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-stone-300 block mb-1.5 font-medium">
-                    Display Order
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={formData.displayOrder}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        displayOrder: Number(e.target.value),
-                      })
-                    }
-                    className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="text-stone-300 block mb-1.5 font-medium">
-                  Curated Subtitle Tagline
+                  Type <span className="text-stone-500 font-normal">(optional)</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Bespoke High-Atrium Fixtures"
-                  value={formData.title}
+                  placeholder="e.g. gaming"
+                  value={addForm.type}
                   onChange={(e) =>
-                    setFormData({ ...formData, title: e.target.value })
+                    setAddForm({ ...addForm, type: e.target.value })
                   }
                   className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-orange-500"
                 />
-              </div>
-
-              <div>
-                <label className="text-stone-300 block mb-1.5 font-medium">
-                  Cover Image URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://images.unsplash.com/..."
-                  value={formData.image}
-                  onChange={(e) =>
-                    setFormData({ ...formData, image: e.target.value })
-                  }
-                  className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-stone-300 block mb-1.5 font-medium">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Detailed description of this lighting collection..."
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  className="w-full bg-stone-950/80 border border-stone-800 rounded-xl p-3 text-stone-100 placeholder-stone-600 focus:outline-none focus:border-orange-500 resize-none"
-                />
-              </div>
-
-              <div className="flex items-center gap-3 pt-2">
-                <input
-                  type="checkbox"
-                  id="categoryActive"
-                  checked={formData.isActive}
-                  onChange={(e) =>
-                    setFormData({ ...formData, isActive: e.target.checked })
-                  }
-                  className="w-4 h-4 rounded text-orange-600 bg-stone-900 border-stone-700 focus:ring-0 focus:outline-none"
-                />
-                <label
-                  htmlFor="categoryActive"
-                  className="text-stone-300 text-xs font-medium cursor-pointer"
-                >
-                  Make Category Immediately Active & Visible on Website
-                </label>
               </div>
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-stone-800">
@@ -483,9 +368,10 @@ export function CategoryManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-medium text-xs shadow-lg shadow-orange-600/30 transition-all cursor-pointer"
+                  disabled={isCreating}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-medium text-xs shadow-lg shadow-orange-600/30 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  Create Category
+                  {isCreating ? "Creating..." : "Create Category"}
                 </button>
               </div>
             </form>
@@ -530,82 +416,6 @@ export function CategoryManager({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="text-stone-300 block mb-1.5 font-medium">
-                    URL Slug
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.slug}
-                    onChange={(e) =>
-                      setFormData({ ...formData, slug: e.target.value })
-                    }
-                    className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 font-mono focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-stone-300 block mb-1.5 font-medium">
-                    Display Order
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={formData.displayOrder}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        displayOrder: Number(e.target.value),
-                      })
-                    }
-                    className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-stone-300 block mb-1.5 font-medium">
-                  Curated Subtitle Tagline
-                </label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) =>
-                    setFormData({ ...formData, title: e.target.value })
-                  }
-                  className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-stone-300 block mb-1.5 font-medium">
-                  Cover Image URL
-                </label>
-                <input
-                  type="url"
-                  value={formData.image}
-                  onChange={(e) =>
-                    setFormData({ ...formData, image: e.target.value })
-                  }
-                  className="w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-stone-300 block mb-1.5 font-medium">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  className="w-full bg-stone-950/80 border border-stone-800 rounded-xl p-3 text-stone-100 focus:outline-none focus:border-orange-500 resize-none"
-                />
-              </div>
-
               <div className="flex items-center gap-3 pt-2">
                 <input
                   type="checkbox"
@@ -634,9 +444,10 @@ export function CategoryManager({
                 </button>
                 <button
                   type="submit"
+                  disabled={isUpdating}
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-medium text-xs shadow-lg shadow-orange-600/30 transition-all cursor-pointer"
                 >
-                  Save Changes
+                  {isUpdating ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -693,6 +504,64 @@ export function CategoryManager({
                 Confirm Delete
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== DETAILS MODAL ===================== */}
+      {viewingId && (
+        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-[#190e07] border border-orange-500/30 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-orange-500/20">
+              <h3 className="font-serif text-lg text-stone-100 font-light">
+                Category Details
+              </h3>
+              <button
+                onClick={() => setViewingId(null)}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800"
+              >
+                <XIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            {detailLoading && (
+              <p className="text-xs text-stone-500">Loading...</p>
+            )}
+            {detailError && (
+              <p className="text-xs text-red-400">Failed to load category.</p>
+            )}
+            {detail && !detailLoading && (
+              <dl className="text-xs space-y-2.5">
+                {[
+                  ["Name", detail.name],
+                  ["Type", detail.type || "general"],
+                  ["Items", detail.designCount ?? 0],
+                  ["Display Order", detail.displayOrder ?? 0],
+                  ["Status", detail.isActive ? "Active" : "Hidden"],
+                  ["ID", detail._id],
+                  [
+                    "Created",
+                    detail.createdAt
+                      ? new Date(detail.createdAt).toLocaleString()
+                      : "-",
+                  ],
+                  [
+                    "Updated",
+                    detail.updatedAt
+                      ? new Date(detail.updatedAt).toLocaleString()
+                      : "-",
+                  ],
+                ].map(([k, v]) => (
+                  <div
+                    key={k as string}
+                    className="flex justify-between gap-4 border-b border-stone-800/70 pb-2"
+                  >
+                    <dt className="text-stone-500">{k}</dt>
+                    <dd className="text-stone-200 text-right break-all">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
         </div>
       )}

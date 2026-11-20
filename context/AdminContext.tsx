@@ -1,6 +1,9 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { useAppDispatch } from "../redux/hooks";
+import { adminApi } from "../redux/api/adminApi";
+import { normalizeOrder } from "../utils/normalizeOrder";
 import {
   Category,
   Product,
@@ -26,6 +29,16 @@ type ActiveTab =
   | "orders"
   | "inquiries"
   | "settings";
+
+const ACTIVE_TAB_KEY = "vyqen_active_tab";
+const VALID_TABS: ActiveTab[] = [
+  "dashboard",
+  "categories",
+  "products",
+  "orders",
+  "inquiries",
+  "settings",
+];
 
 interface ToastState {
   message: string;
@@ -80,7 +93,22 @@ interface AdminContextType {
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
+  const [activeTab, setActiveTabState] = useState<ActiveTab>(() => {
+    try {
+      const saved = localStorage.getItem(ACTIVE_TAB_KEY);
+      if (saved && VALID_TABS.includes(saved as ActiveTab)) {
+        return saved as ActiveTab;
+      }
+    } catch {}
+    return "dashboard";
+  });
+  const setActiveTab = (tab: ActiveTab) => {
+    setActiveTabState(tab);
+    try {
+      localStorage.setItem(ACTIVE_TAB_KEY, tab);
+    } catch {}
+  };
+  const dispatch = useAppDispatch();
   const [searchTerm, setSearchTerm] = useState("");
   const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -220,10 +248,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         }
         if (ordsRes?.success && Array.isArray(ordsRes.data) && ordsRes.data.length > 0) {
           setOrders(
-            ordsRes.data.map((o: any) => ({
-              ...o,
-              id: o._id || o.id,
-            }))
+            ordsRes.data.map(normalizeOrder)
           );
         }
         if (inqRes?.success && Array.isArray(inqRes.data) && inqRes.data.length > 0) {
@@ -396,13 +421,18 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   // ORDER OPERATIONS
+  // Refresh RTK-cached order data (daily stats chart, dashboard, order detail)
+  const refreshOrderStats = () => {
+    dispatch(adminApi.util.invalidateTags(["Order", "Dashboard"]));
+  };
+
   const updateOrderStatus = (id: string, status: OrderStatus) => {
     setOrders((prev) =>
       prev.map((o) => {
         if (o.id === id || o._id === id) {
           showToast(`Order #${o.orderNumber} status changed to "${status}"`);
           if (isBackendConnected) {
-            BackendApi.updateOrder(id, { orderStatus: status });
+            BackendApi.updateOrder(id, { orderStatus: status }).then(refreshOrderStats);
           }
           return { ...o, orderStatus: status, updatedAt: new Date().toISOString() };
         }
@@ -417,7 +447,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         if (o.id === id || o._id === id) {
           showToast(`Order #${o.orderNumber} payment marked as "${paymentStatus}"`);
           if (isBackendConnected) {
-            BackendApi.updateOrder(id, { paymentStatus });
+            BackendApi.updateOrder(id, { paymentStatus }).then(refreshOrderStats);
           }
           return { ...o, paymentStatus, updatedAt: new Date().toISOString() };
         }
@@ -432,7 +462,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     showToast(`Order #${target?.orderNumber || id} deleted`, "info");
 
     if (isBackendConnected) {
-      BackendApi.deleteOrder(id);
+      BackendApi.deleteOrder(id).then(refreshOrderStats);
     }
   };
 

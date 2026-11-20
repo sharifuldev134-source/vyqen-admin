@@ -2,6 +2,9 @@
 
 import React, { useState } from "react";
 import { useAdmin } from "../context/AdminContext";
+import { useGetOrderQuery } from "../redux/api/adminApi";
+import { normalizeOrder } from "../utils/normalizeOrder";
+import { OrderStatsPanel } from "./OrderStatsPanel";
 import { Order, OrderStatus, PaymentStatus } from "../types/admin";
 import {
   ShoppingCartIcon,
@@ -10,12 +13,9 @@ import {
   TrashIcon,
   PrinterIcon,
   XIcon,
-  CheckIcon,
   PhoneIcon,
   MailIcon,
   MapPinIcon,
-  ClockIcon,
-  DollarSignIcon,
   DownloadIcon,
 } from "./Icons";
 
@@ -31,7 +31,17 @@ export function OrderManager() {
   const [localSearch, setLocalSearch] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [selectedPayment, setSelectedPayment] = useState<string>("all");
-  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [selectedOrder, setActiveOrder] = useState<Order | null>(null);
+  // Fetch the full order from /order/get-single/:id; show the list copy until it arrives
+  const { data: detailRes } = useGetOrderQuery(
+    selectedOrder?.id || selectedOrder?._id || "",
+    { skip: !selectedOrder }
+  );
+  const activeOrder: Order | null = selectedOrder
+    ? detailRes?.data && detailRes.data._id === selectedOrder._id
+      ? normalizeOrder(detailRes.data)
+      : selectedOrder
+    : null;
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
 
@@ -89,69 +99,8 @@ export function OrderManager() {
 
   return (
     <div className="space-y-6">
-      {/* Top Order Statistics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-[#1a0d06] p-4 sm:p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              Total Revenue
-            </span>
-            <DollarSignIcon className="w-4 h-4 text-orange-400" />
-          </div>
-          <p className="font-serif text-2xl sm:text-3xl font-light text-stone-100 mt-2">
-            $
-            {orders
-              .filter((o) => o.orderStatus !== "cancelled")
-              .reduce((acc, o) => acc + (o.pricing?.totalAmount || 0), 0)
-              .toLocaleString()}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">From active orders</p>
-        </div>
-
-        <div className="bg-[#1a0d06] p-4 sm:p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              Pending Orders
-            </span>
-            <ClockIcon className="w-4 h-4 text-amber-400" />
-          </div>
-          <p className="font-serif text-2xl sm:text-3xl font-light text-amber-300 mt-2">
-            {orders.filter((o) => o.orderStatus === "pending").length}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">Needs confirmation</p>
-        </div>
-
-        <div className="bg-[#1a0d06] p-4 sm:p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              In Transit / Shipped
-            </span>
-            <ShoppingCartIcon className="w-4 h-4 text-purple-400" />
-          </div>
-          <p className="font-serif text-2xl sm:text-3xl font-light text-purple-300 mt-2">
-            {
-              orders.filter(
-                (o) =>
-                  o.orderStatus === "shipped" || o.orderStatus === "processing"
-              ).length
-            }
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">With courier/atelier</p>
-        </div>
-
-        <div className="bg-[#1a0d06] p-4 sm:p-5 rounded-3xl border border-orange-500/20 backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-400 font-light">
-              Completed Deliveries
-            </span>
-            <CheckIcon className="w-4 h-4 text-emerald-400" />
-          </div>
-          <p className="font-serif text-2xl sm:text-3xl font-light text-emerald-300 mt-2">
-            {orders.filter((o) => o.orderStatus === "delivered").length}
-          </p>
-          <p className="text-[11px] text-stone-500 mt-1">Delivered to clients</p>
-        </div>
-      </div>
+      {/* Top Order Statistics + activity chart */}
+      <OrderStatsPanel />
 
       {/* Control Bar: Pipeline Status Filters + Search */}
       <div className="bg-[#1a0d06] p-4 rounded-3xl border border-orange-500/20 space-y-3">
@@ -486,7 +435,7 @@ export function OrderManager() {
             {/* Order Items Table */}
             <div className="space-y-2 text-xs">
               <h4 className="text-[11px] uppercase tracking-widest text-orange-400 font-semibold">
-                Ordered Luminaires
+                Ordered Products
               </h4>
               <div className="divide-y divide-stone-800 rounded-2xl bg-stone-950/70 border border-stone-800 p-3">
                 {activeOrder.items.map((item, idx) => (
@@ -577,7 +526,7 @@ export function OrderManager() {
             <div className="flex items-center justify-between pb-4 border-b border-stone-200">
               <div>
                 <h2 className="font-serif text-2xl font-bold tracking-tight text-stone-950">
-                  VYQEN LUMINAIRE
+                  VYQEN
                 </h2>
                 <p className="text-xs text-stone-500 uppercase tracking-widest">
                   Official Atelier Delivery Slip & Receipt
