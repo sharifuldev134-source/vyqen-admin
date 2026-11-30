@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "build:css": "node scripts/build-css.js",
-    "dev": "node scripts/build-css.js && next dev --webpack",
+    "dev": "node scripts/build-css.js && next dev --webpack -p 3008",
     "build": "node scripts/build-css.js && next build --webpack",
-    "start": "next start",
+    "start": "next start -p 3008",
     "lint": "eslint"
   },
   "dependencies": {

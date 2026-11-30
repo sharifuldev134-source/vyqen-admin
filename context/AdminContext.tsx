@@ -258,7 +258,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             }))
           );
         }
-        showToast("Synchronized with Vyqen Backend (:5008)", "success");
+        showToast("Synchronized with Vyqen Backend", "success");
       }
     } catch {
       // Backend not running; fallback gracefully

@@ -1,13 +1,19 @@
+import { API_BASE_URL as DEFAULT_API_BASE_URL } from "../redux/api/baseApi";
+
+// Same backend as RTK Query (NEXT_PUBLIC_API_URL, else the Vercel backend).
+// Falling back to localhost here made every write silently skip the backend
+// once the admin was deployed, because the health check below failed.
 export const API_BASE_URL =
   typeof window !== "undefined" && localStorage.getItem("vyqen_api_url")
     ? localStorage.getItem("vyqen_api_url")!
-    : process.env.NEXT_PUBLIC_API_URL || "http://localhost:5008/api/v1";
+    : DEFAULT_API_BASE_URL;
 
 export async function checkBackendHealth(baseUrl = API_BASE_URL): Promise<boolean> {
   try {
-    const res = await fetch(`${baseUrl.replace(/\/api\/v1$/, "")}/`, {
+    const res = await fetch(`${baseUrl.replace(/\/api\/v1\/?$/, "")}/`, {
       method: "GET",
-      signal: AbortSignal.timeout(2000),
+      // Vercel cold start + MongoDB connect can take several seconds
+      signal: AbortSignal.timeout(15000),
     });
     return res.ok || res.status === 200;
   } catch {
