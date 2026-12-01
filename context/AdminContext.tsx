@@ -27,6 +27,7 @@ type ActiveTab =
   | "products"
   | "orders"
   | "inquiries"
+  | "notifications"
   | "settings";
 
 const ACTIVE_TAB_KEY = "vyqen_active_tab";
@@ -36,6 +37,7 @@ const VALID_TABS: ActiveTab[] = [
   "products",
   "orders",
   "inquiries",
+  "notifications",
   "settings",
 ];
 

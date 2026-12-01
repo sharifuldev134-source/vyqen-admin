@@ -19,6 +19,21 @@ import {
   DownloadIcon,
 } from "./Icons";
 
+const ORDERS_PER_PAGE = 8;
+
+// Page numbers with ellipses, e.g. 1 … 4 5 6 … 12
+const getPageNumbers = (current: number, total: number): (number | "…")[] => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | "…")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("…");
+  for (let i = start; i <= end; i++) pages.push(i);
+  if (end < total - 1) pages.push("…");
+  pages.push(total);
+  return pages;
+};
+
 export function OrderManager() {
   const {
     orders,
@@ -44,6 +59,7 @@ export function OrderManager() {
     : null;
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
+  const [page, setPage] = useState(1);
 
   const query = (localSearch || searchTerm).toLowerCase();
 
@@ -64,6 +80,13 @@ export function OrderManager() {
 
     return matchesSearch && matchesStatus && matchesPayment;
   });
+
+  // Client-side pagination over the filtered list. Clamp so a shrinking
+  // list (filter change, delete) never leaves us on an empty page.
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * ORDERS_PER_PAGE;
+  const paginatedOrders = filteredOrders.slice(pageStart, pageStart + ORDERS_PER_PAGE);
 
   const getStatusBadge = (status: OrderStatus) => {
     switch (status) {
@@ -112,7 +135,10 @@ export function OrderManager() {
               type="text"
               placeholder="Search by Order #, Customer, Phone..."
               value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
+              onChange={(e) => {
+                setLocalSearch(e.target.value);
+                setPage(1);
+              }}
               className="w-full bg-stone-950/70 border border-stone-800 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-orange-500"
             />
           </div>
@@ -121,7 +147,10 @@ export function OrderManager() {
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <select
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
+              onChange={(e) => {
+                setSelectedStatus(e.target.value);
+                setPage(1);
+              }}
               className="bg-stone-950/70 border border-stone-800 rounded-2xl px-3 py-2 text-xs text-stone-300 focus:outline-none focus:border-orange-500 cursor-pointer"
             >
               <option value="all">All Order Statuses</option>
@@ -135,7 +164,10 @@ export function OrderManager() {
 
             <select
               value={selectedPayment}
-              onChange={(e) => setSelectedPayment(e.target.value)}
+              onChange={(e) => {
+                setSelectedPayment(e.target.value);
+                setPage(1);
+              }}
               className="bg-stone-950/70 border border-stone-800 rounded-2xl px-3 py-2 text-xs text-stone-300 focus:outline-none focus:border-orange-500 cursor-pointer"
             >
               <option value="all">All Payment Statuses</option>
@@ -163,7 +195,7 @@ export function OrderManager() {
               </tr>
             </thead>
             <tbody className="divide-y divide-orange-500/10">
-              {filteredOrders.map((order) => (
+              {paginatedOrders.map((order) => (
                 <tr
                   key={order.id || order._id}
                   className="hover:bg-orange-950/20 transition-colors"
@@ -323,6 +355,57 @@ export function OrderManager() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination: only when there are more orders than fit on one page */}
+        {filteredOrders.length > ORDERS_PER_PAGE && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-4 border-t border-orange-500/15 bg-[#130904]">
+            <p className="text-[11px] text-stone-400">
+              Showing{" "}
+              <span className="text-stone-200">
+                {pageStart + 1}–{Math.min(pageStart + ORDERS_PER_PAGE, filteredOrders.length)}
+              </span>{" "}
+              of <span className="text-stone-200">{filteredOrders.length}</span> orders
+            </p>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-xl bg-stone-900 border border-orange-500/20 text-xs text-stone-300 hover:bg-stone-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                Prev
+              </button>
+
+              {getPageNumbers(currentPage, totalPages).map((p, i) =>
+                p === "…" ? (
+                  <span key={`gap-${i}`} className="px-1.5 text-xs text-stone-500">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={p}
+                    onClick={() => setPage(p)}
+                    className={`min-w-8 h-8 px-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                      p === currentPage
+                        ? "bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-lg shadow-orange-600/25"
+                        : "bg-stone-900 border border-orange-500/20 text-stone-300 hover:bg-stone-800 hover:text-white"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ),
+              )}
+
+              <button
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-xl bg-stone-900 border border-orange-500/20 text-xs text-stone-300 hover:bg-stone-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {filteredOrders.length === 0 && (

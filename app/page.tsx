@@ -12,6 +12,7 @@ import { CategoryManager } from "../components/CategoryManager";
 import { ProductManager } from "../components/ProductManager";
 import { OrderManager } from "../components/OrderManager";
 import { InquiryManager } from "../components/InquiryManager";
+import { NotificationManager } from "../components/NotificationManager";
 import { SettingsView } from "../components/SettingsView";
 
 function AdminDashboardContent() {
@@ -65,6 +66,8 @@ function AdminDashboardContent() {
           {activeTab === "orders" && <OrderManager />}
 
           {activeTab === "inquiries" && <InquiryManager />}
+
+          {activeTab === "notifications" && <NotificationManager />}
 
           {activeTab === "settings" && <SettingsView />}
         </main>

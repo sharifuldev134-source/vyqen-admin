@@ -31,6 +31,23 @@ export type TermsItem = {
   updatedAt: string;
 };
 
+export type AdminNotification = {
+  _id: string;
+  type: "order" | "inquiry" | string;
+  title: string;
+  message: string;
+  refId?: string;
+  isRead: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type NotificationListData = {
+  meta: { page: number; limit: number; total: number; totalPage: number };
+  unreadCount: number;
+  data: AdminNotification[];
+};
+
 const crud = (path: string, tag: "Category" | "Product" | "Order" | "Inquiry") => ({
   list: { query: (params?: Record<string, any>) => ({ url: `/${path}/get-all`, params }), providesTags: [tag] },
   update: {
@@ -176,6 +193,30 @@ export const adminApi = baseApi.injectEndpoints({
     updateInquiry: b.mutation<Res, { id: string; body: any }>(inquiry.update),
     deleteInquiry: b.mutation<Res, string>(inquiry.remove),
 
+    // Notifications
+    getNotifications: b.query<
+      Res<NotificationListData>,
+      { page?: number; limit?: number } | void
+    >({
+      query: (params) => ({ url: "/notification/get-all", params: params ?? undefined }),
+      providesTags: ["Notification"],
+    }),
+    // PATCH /notification/read/:id  marks one notification as read
+    readNotification: b.mutation<Res, string>({
+      query: (id) => ({ url: `/notification/read/${id}`, method: "PATCH" }),
+      invalidatesTags: ["Notification"],
+    }),
+    // DELETE /notification/delete/:id
+    deleteNotification: b.mutation<Res, string>({
+      query: (id) => ({ url: `/notification/delete/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Notification"],
+    }),
+    // PATCH /notification/read-all  marks every notification as read
+    readAllNotifications: b.mutation<Res, void>({
+      query: () => ({ url: "/notification/read-all", method: "PATCH" }),
+      invalidatesTags: ["Notification"],
+    }),
+
     // Settings
     getSettings: b.query<Res<TermsItem[]>, string>({
       query: (type) => `/setting/${type}`,
@@ -223,6 +264,10 @@ export const {
   useGetInquiryQuery,
   useUpdateInquiryMutation,
   useDeleteInquiryMutation,
+  useGetNotificationsQuery,
+  useReadAllNotificationsMutation,
+  useReadNotificationMutation,
+  useDeleteNotificationMutation,
   useGetSettingsQuery,
   useCreateSettingMutation,
   useUpdateSettingMutation,

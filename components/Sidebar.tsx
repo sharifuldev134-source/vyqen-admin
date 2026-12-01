@@ -9,11 +9,13 @@ import {
   ShoppingCartIcon,
   MessageSquareIcon,
   SettingsIcon,
+  BellIcon,
   LampIcon,
   SparklesIcon,
   ExternalLinkIcon,
   XIcon,
 } from "./Icons";
+import { useGetNotificationsQuery } from "../redux/api/adminApi";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -22,6 +24,12 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { activeTab, setActiveTab, stats, isBackendConnected } = useAdmin();
+  // Same args as the header query, so RTK Query shares one cached request.
+  const { data: notificationRes } = useGetNotificationsQuery(
+    { page: 1, limit: 10 },
+    { pollingInterval: 30000, refetchOnFocus: true },
+  );
+  const unreadNotifications = notificationRes?.data?.unreadCount ?? 0;
 
   const navItems = [
     {
@@ -55,6 +63,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       icon: MessageSquareIcon,
       badge: stats.newInquiries > 0 ? `${stats.newInquiries} new` : null,
       badgeColor: "bg-amber-400 text-stone-950 font-bold",
+    },
+    {
+      id: "notifications",
+      label: "Notifications",
+      icon: BellIcon,
+      badge: unreadNotifications > 0 ? `${unreadNotifications} new` : null,
+      badgeColor: "bg-orange-500 text-stone-950 font-bold",
     },
     {
       id: "settings",

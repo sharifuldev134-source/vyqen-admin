@@ -30,8 +30,19 @@ export default function LoginPage() {
       saveAuth(res.data);
       router.replace("/");
     } catch (err) {
-      const e2 = err as { data?: { message?: string } };
-      setError(e2?.data?.message || "Invalid email or password");
+      const e2 = err as {
+        status?: number | string;
+        data?: { message?: string } | string;
+        error?: string;
+      };
+      console.error("Login failed:", err);
+      if (e2?.data && typeof e2.data === "object" && e2.data.message) {
+        setError(e2.data.message);
+      } else if (e2?.status === "FETCH_ERROR") {
+        setError("Cannot reach the server. Check your connection or the API domain.");
+      } else {
+        setError(`Login failed (${e2?.status ?? "unknown error"})`);
+      }
     }
   };
 
