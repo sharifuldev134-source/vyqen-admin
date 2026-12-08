@@ -97,8 +97,9 @@ export function ProductManager({
     category: categories[0]?.name || "",
     categoryId: "",
     badge: "" as any,
-    price: 350,
+    price: "" as number | "",
     originalPrice: 0,
+    stockQuantity: "" as number | "",
     inStock: true,
     stockStatusText: "In Stock (Ready to dispatch)",
     images: [] as string[],
@@ -177,6 +178,7 @@ export function ProductManager({
       badge: prod.badge || "",
       price: prod.price,
       originalPrice: prod.originalPrice || 0,
+      stockQuantity: prod.stockQuantity ?? 0,
       inStock: prod.inStock,
       stockStatusText:
         prod.stockStatusText ||
@@ -220,6 +222,7 @@ export function ProductManager({
       shortDescription: formData.shortDescription,
       fullDescription: formData.fullDescription,
       price: Number(formData.price),
+      stockQuantity: Number(formData.stockQuantity) || 0,
       inStock: formData.inStock,
       ...(formData.originalPrice > 0 && {
         originalPrice: Number(formData.originalPrice),
@@ -277,6 +280,7 @@ export function ProductManager({
       shortDescription: formData.shortDescription,
       fullDescription: formData.fullDescription,
       price: Number(formData.price),
+      stockQuantity: Number(formData.stockQuantity) || 0,
       inStock: formData.inStock,
       specifications: {
         output: formData.output,
@@ -377,7 +381,7 @@ export function ProductManager({
             <SparklesIcon className='w-4 h-4 text-orange-400' />
           </div>
           <p className='font-serif text-2xl sm:text-3xl font-light text-stone-100 mt-2'>
-            $
+            ৳
             {products.length
               ? Math.round(
                   products.reduce((acc, p) => acc + p.price, 0) /
@@ -529,11 +533,11 @@ export function ProductManager({
                     {/* Price */}
                     <td className='py-3 px-4'>
                       <div className='font-medium text-stone-100'>
-                        ${prod.price}
+                        ৳{prod.price}
                       </div>
                       {prod.originalPrice && (
                         <div className='text-[10px] text-stone-500 line-through'>
-                          ${prod.originalPrice}
+                          ৳{prod.originalPrice}
                         </div>
                       )}
                     </td>
@@ -684,11 +688,11 @@ export function ProductManager({
                 <div className='pt-3 border-t border-orange-500/15 flex items-center justify-between'>
                   <div>
                     <span className='font-serif text-xl font-light text-stone-100'>
-                      ${prod.price}
+                      ৳{prod.price}
                     </span>
                     {prod.originalPrice && (
                       <span className='ml-2 text-xs text-stone-500 line-through'>
-                        ${prod.originalPrice}
+                        ৳{prod.originalPrice}
                       </span>
                     )}
                   </div>
@@ -851,7 +855,7 @@ export function ProductManager({
                 <div className='grid grid-cols-1 sm:grid-cols-3 gap-3.5'>
                   <div>
                     <label className='text-stone-300 block mb-1 font-medium'>
-                      Price (USD / Store Base) *
+                      Price (BDT ৳) *
                     </label>
                     <input
                       required
@@ -861,7 +865,10 @@ export function ProductManager({
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          price: Number(e.target.value),
+                          price:
+                            e.target.value === ""
+                              ? ""
+                              : Number(e.target.value),
                         })
                       }
                       className='w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500'
@@ -881,6 +888,33 @@ export function ProductManager({
                         setFormData({
                           ...formData,
                           originalPrice: Number(e.target.value),
+                        })
+                      }
+                      className='w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500'
+                    />
+                  </div>
+
+                  <div>
+                    <label className='text-stone-300 block mb-1 font-medium'>
+                      Stock Quantity *
+                    </label>
+                    <input
+                      required
+                      type='number'
+                      min='0'
+                      step='1'
+                      placeholder='e.g. 25'
+                      value={formData.stockQuantity}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          stockQuantity:
+                            e.target.value === ""
+                              ? ""
+                              : Math.max(
+                                  0,
+                                  Math.floor(Number(e.target.value) || 0),
+                                ),
                         })
                       }
                       className='w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500'
@@ -1131,16 +1165,47 @@ export function ProductManager({
 
                 <div>
                   <label className='text-stone-300 block mb-1 font-medium'>
-                    Price ($) *
+                    Price (BDT ৳) *
                   </label>
                   <input
                     required
                     type='number'
+                    min='0'
                     value={formData.price}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        price: Number(e.target.value),
+                        price:
+                          e.target.value === ""
+                            ? ""
+                            : Number(e.target.value),
+                      })
+                    }
+                    className='w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500'
+                  />
+                </div>
+
+                <div>
+                  <label className='text-stone-300 block mb-1 font-medium'>
+                    Stock Quantity *
+                  </label>
+                  <input
+                    required
+                    type='number'
+                    min='0'
+                    step='1'
+                    placeholder='e.g. 25'
+                    value={formData.stockQuantity}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        stockQuantity:
+                          e.target.value === ""
+                            ? ""
+                            : Math.max(
+                                0,
+                                Math.floor(Number(e.target.value) || 0),
+                              ),
                       })
                     }
                     className='w-full bg-stone-950/80 border border-stone-800 rounded-xl px-3.5 py-2.5 text-stone-100 focus:outline-none focus:border-orange-500'
@@ -1437,11 +1502,11 @@ export function ProductManager({
 
               <div className='flex items-baseline gap-2'>
                 <span className='font-serif text-2xl text-orange-300 font-medium'>
-                  ${viewProduct.price}
+                  ৳{viewProduct.price}
                 </span>
                 {viewProduct.originalPrice && (
                   <span className='text-xs text-stone-500 line-through'>
-                    ${viewProduct.originalPrice}
+                    ৳{viewProduct.originalPrice}
                   </span>
                 )}
               </div>

@@ -252,12 +252,12 @@ export function OrderManager() {
                   {/* Total Amount */}
                   <td className="py-3 px-4">
                     <div className="font-serif text-stone-100 font-medium">
-                      ${order.pricing?.totalAmount}
+                      ৳{order.pricing?.totalAmount}
                     </div>
                     <div className="text-[10px] text-orange-400/80">
                       {order.pricing?.deliveryArea === "inside_dhaka"
-                        ? "Dhaka ($60)"
-                        : "Outside ($120)"}
+                        ? "Dhaka (৳60)"
+                        : "Outside (৳120)"}
                     </div>
                   </td>
 
@@ -542,12 +542,12 @@ export function OrderManager() {
                           </p>
                         )}
                         <p className="text-[10px] text-stone-500">
-                          Qty: {item.quantity} × ${item.price}
+                          Qty: {item.quantity} × ৳{item.price}
                         </p>
                       </div>
                     </div>
                     <span className="font-serif text-stone-100 font-medium">
-                      ${item.quantity * item.price}
+                      ৳{item.quantity * item.price}
                     </span>
                   </div>
                 ))}
@@ -558,24 +558,24 @@ export function OrderManager() {
             <div className="p-4 rounded-2xl bg-stone-950/70 border border-orange-500/15 space-y-1.5 text-xs text-stone-300">
               <div className="flex justify-between">
                 <span className="text-stone-400">Subtotal</span>
-                <span>${activeOrder.pricing?.subtotal}</span>
+                <span>৳{activeOrder.pricing?.subtotal}</span>
               </div>
               {activeOrder.pricing?.discount ? (
                 <div className="flex justify-between text-emerald-400">
                   <span>Discount ({activeOrder.pricing.promoCode || "Code"})</span>
-                  <span>-${activeOrder.pricing.discount}</span>
+                  <span>-৳{activeOrder.pricing.discount}</span>
                 </div>
               ) : null}
               <div className="flex justify-between">
                 <span className="text-stone-400">
                   Delivery Charge ({activeOrder.pricing?.deliveryArea === "inside_dhaka" ? "Inside Dhaka" : "Outside Dhaka"})
                 </span>
-                <span>${activeOrder.pricing?.deliveryCharge}</span>
+                <span>৳{activeOrder.pricing?.deliveryCharge}</span>
               </div>
               <div className="pt-2 border-t border-stone-800 flex justify-between font-serif text-base text-stone-100 font-medium">
                 <span>Total Payable</span>
                 <span className="text-orange-300">
-                  ${activeOrder.pricing?.totalAmount}
+                  ৳{activeOrder.pricing?.totalAmount}
                 </span>
               </div>
             </div>
@@ -662,9 +662,9 @@ export function OrderManager() {
                   <tr key={idx}>
                     <td className="py-2 font-medium">{item.title}</td>
                     <td className="py-2 text-center">{item.quantity}</td>
-                    <td className="py-2 text-right">${item.price}</td>
+                    <td className="py-2 text-right">৳{item.price}</td>
                     <td className="py-2 text-right font-medium">
-                      ${item.quantity * item.price}
+                      ৳{item.quantity * item.price}
                     </td>
                   </tr>
                 ))}
@@ -673,15 +673,15 @@ export function OrderManager() {
 
             {/* Calculation */}
             <div className="pt-3 border-t border-stone-300 text-xs space-y-1 text-right">
-              <p>Subtotal: ${printingOrder.pricing?.subtotal}</p>
+              <p>Subtotal: ৳{printingOrder.pricing?.subtotal}</p>
               {printingOrder.pricing?.discount ? (
                 <p className="text-emerald-600">
-                  Discount: -${printingOrder.pricing.discount}
+                  Discount: -৳{printingOrder.pricing.discount}
                 </p>
               ) : null}
-              <p>Delivery Fee: ${printingOrder.pricing?.deliveryCharge}</p>
+              <p>Delivery Fee: ৳{printingOrder.pricing?.deliveryCharge}</p>
               <p className="font-serif text-lg font-bold text-stone-950 pt-2 border-t">
-                Total Due: ${printingOrder.pricing?.totalAmount}
+                Total Due: ৳{printingOrder.pricing?.totalAmount}
               </p>
             </div>
 

@@ -5,7 +5,6 @@ import { useAdmin } from "../context/AdminContext";
 import { useGetDashboardOverviewQuery } from "../redux/api/adminApi";
 import { Spinner } from "./Spinner";
 import {
-  DollarSignIcon,
   ShoppingCartIcon,
   PackageIcon,
   MessageSquareIcon,
@@ -93,12 +92,12 @@ export function DashboardOverview({
               Total Order Amount
             </span>
             <div className="w-8 h-8 rounded-xl bg-orange-600/20 border border-orange-500/30 flex items-center justify-center text-orange-400">
-              <DollarSignIcon className="w-4 h-4" />
+              <span className="w-4 h-4 flex items-center justify-center text-sm font-semibold leading-none">৳</span>
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
             <span className="font-serif text-3xl sm:text-4xl font-light text-stone-100">
-              ${totalOrderAmount.toLocaleString()}
+              ৳{totalOrderAmount.toLocaleString()}
             </span>
           </div>
           <div className="mt-3 text-[11px] text-stone-500">All orders placed</div>
@@ -116,7 +115,7 @@ export function DashboardOverview({
           </div>
           <div className="mt-4 flex items-baseline gap-2">
             <span className="font-serif text-3xl sm:text-4xl font-light text-stone-100">
-              ${deliveredAmount.toLocaleString()}
+              ৳{deliveredAmount.toLocaleString()}
             </span>
           </div>
           <div className="mt-3 text-[11px] text-emerald-400">
@@ -341,7 +340,7 @@ export function DashboardOverview({
 
                 <div className="text-right shrink-0">
                   <p className="font-serif text-stone-100 font-medium">
-                    ${order.pricing?.totalAmount}
+                    ৳{order.pricing?.totalAmount}
                   </p>
                   <span
                     className={`inline-block px-2 py-0.5 rounded-full text-[10px] uppercase font-semibold mt-0.5 ${
