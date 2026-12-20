@@ -1,5 +1,11 @@
 import type { Order } from "../types/admin";
 
+// What the customer pays (cash on delivery): products total after discount
+// + delivery charge. pricing.totalAmount on the server excludes delivery.
+export function payableOf(o: { pricing?: { totalAmount?: number; deliveryCharge?: number } }): number {
+  return (o.pricing?.totalAmount ?? 0) + (o.pricing?.deliveryCharge ?? 0);
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Orders from the API have populated `items[].productId` ({ _id, title, price, images }).
 // Flatten them into the shape the UI uses (title / image / price on the item).

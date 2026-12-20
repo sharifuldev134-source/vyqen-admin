@@ -228,11 +228,12 @@ export function ProductManager({
         originalPrice: Number(formData.originalPrice),
       }),
       ...(!formData.inStock && { stockStatusText: "Out of Stock" }),
+      // All optional: send only the filled-in ones
       specifications: {
-        output: formData.output,
-        power: formData.power,
-        craft: formData.craft,
-        ...(formData.warranty && { warranty: formData.warranty }),
+        ...(formData.output.trim() && { output: formData.output.trim() }),
+        ...(formData.power.trim() && { power: formData.power.trim() }),
+        ...(formData.craft.trim() && { craft: formData.craft.trim() }),
+        ...(formData.warranty.trim() && { warranty: formData.warranty.trim() }),
       },
     };
 
@@ -282,11 +283,15 @@ export function ProductManager({
       price: Number(formData.price),
       stockQuantity: Number(formData.stockQuantity) || 0,
       inStock: formData.inStock,
+      // All optional. An emptied field is sent as "" so it gets cleared.
+      // isInsured is sent too: this object replaces the stored one, and
+      // leaving it out used to wipe the "insured courier" flag on every edit.
       specifications: {
-        output: formData.output,
-        power: formData.power,
-        craft: formData.craft,
-        warranty: formData.warranty,
+        output: formData.output.trim(),
+        power: formData.power.trim(),
+        craft: formData.craft.trim(),
+        warranty: formData.warranty.trim(),
+        isInsured: Boolean(formData.isInsured),
       },
     };
 
@@ -965,15 +970,15 @@ export function ProductManager({
               {/* SECTION 4: SPECIFICATIONS */}
               <div className='space-y-3 pt-3 border-t border-stone-800'>
                 <h4 className='text-[11px] uppercase tracking-widest text-orange-400 font-semibold'>
-                  4. Architectural & Electrical Specifications
+                  4. Architectural & Electrical Specifications{" "}
+                  <span className="text-stone-500 normal-case tracking-normal font-normal">(Optional)</span>
                 </h4>
                 <div className='grid grid-cols-1 sm:grid-cols-3 gap-3.5'>
                   <div>
                     <label className='text-stone-300 block mb-1 font-medium'>
-                      Light Output *
+                      Light Output (optional)
                     </label>
                     <input
-                      required
                       type='text'
                       placeholder='650 lm'
                       value={formData.output}
@@ -986,10 +991,9 @@ export function ProductManager({
 
                   <div>
                     <label className='text-stone-300 block mb-1 font-medium'>
-                      Power / LED *
+                      Power / LED (optional)
                     </label>
                     <input
-                      required
                       type='text'
                       placeholder='6W Integrated LED'
                       value={formData.power}
@@ -1002,10 +1006,9 @@ export function ProductManager({
 
                   <div className='sm:col-span-2'>
                     <label className='text-stone-300 block mb-1 font-medium'>
-                      Craftsmanship & Materials *
+                      Craftsmanship & Materials (optional)
                     </label>
                     <input
-                      required
                       type='text'
                       placeholder='Mouth-blown Amber Glass, Aged Brushed Brass'
                       value={formData.craft}
@@ -1252,10 +1255,10 @@ export function ProductManager({
 
                 <div>
                   <label className='text-stone-300 block mb-1 font-medium'>
-                    Light Output *
+                    Light Output (optional)
                   </label>
                   <input
-                    required type='text'
+                    type='text'
                     value={formData.output}
                     onChange={(e) =>
                       setFormData({ ...formData, output: e.target.value })
@@ -1266,10 +1269,10 @@ export function ProductManager({
 
                 <div>
                   <label className='text-stone-300 block mb-1 font-medium'>
-                    Power *
+                    Power (optional)
                   </label>
                   <input
-                    required type='text'
+                    type='text'
                     value={formData.power}
                     onChange={(e) =>
                       setFormData({ ...formData, power: e.target.value })
@@ -1280,10 +1283,10 @@ export function ProductManager({
 
                 <div>
                   <label className='text-stone-300 block mb-1 font-medium'>
-                    Craftsmanship & Materials *
+                    Craftsmanship & Materials (optional)
                   </label>
                   <input
-                    required type='text'
+                    type='text'
                     value={formData.craft}
                     onChange={(e) =>
                       setFormData({ ...formData, craft: e.target.value })
@@ -1540,7 +1543,7 @@ export function ProductManager({
                     Warranty
                   </span>
                   <span>
-                    {viewProduct.specifications?.warranty || "5 Years"}
+                    {viewProduct.specifications?.warranty || "N/A"}
                   </span>
                 </div>
                 <div className='col-span-2'>

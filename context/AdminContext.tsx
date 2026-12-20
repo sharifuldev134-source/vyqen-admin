@@ -2,7 +2,17 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useAppDispatch } from "../redux/hooks";
-import { adminApi, useGetOrdersQuery, useUpdateOrderMutation } from "../redux/api/adminApi";
+import {
+  adminApi,
+  useDeleteCategoryMutation,
+  useDeleteInquiryMutation,
+  useDeleteOrderMutation,
+  useDeleteProductMutation,
+  useGetInquiriesQuery,
+  useGetOrdersQuery,
+  useUpdateInquiryMutation,
+  useUpdateOrderMutation,
+} from "../redux/api/adminApi";
 import { normalizeOrder } from "../utils/normalizeOrder";
 import {
   Category,
@@ -93,6 +103,10 @@ interface AdminContextType {
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
+// Server error message if there is one, else a fallback
+const apiError = (err: unknown, fallback: string) =>
+  (err as { data?: { message?: string } })?.data?.message || fallback;
+
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTabState] = useState<ActiveTab>(() => {
     try {
@@ -123,12 +137,31 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   // Orders come straight from GET /order/get-all (independent of the health check)
   const { data: ordersRes } = useGetOrdersQuery({ limit: 1000 });
   const [updateOrderApi] = useUpdateOrderMutation();
+  const [deleteOrderApi] = useDeleteOrderMutation();
   useEffect(() => {
     if (ordersRes?.success && Array.isArray(ordersRes.data)) {
       setOrders(ordersRes.data.map(normalizeOrder));
     }
   }, [ordersRes]);
   const [inquiries, setInquiries] = useState<ContactInquiry[]>(INITIAL_INQUIRIES);
+
+  // Inquiries come straight from the API too (an empty list is a real answer,
+  // not a reason to keep showing old / seed data)
+  const { data: inquiriesRes } = useGetInquiriesQuery();
+  useEffect(() => {
+    if (inquiriesRes?.success && Array.isArray(inquiriesRes.data)) {
+      setInquiries(
+        (inquiriesRes.data as ContactInquiry[]).map((i) => ({ ...i, id: i._id || i.id }))
+      );
+    }
+  }, [inquiriesRes]);
+
+  // Deletes go through RTK Query so every list using that data refreshes
+  // right away (before, they used a plain fetch and the list stayed stale)
+  const [deleteCategoryApi] = useDeleteCategoryMutation();
+  const [deleteProductApi] = useDeleteProductMutation();
+  const [deleteInquiryApi] = useDeleteInquiryMutation();
+  const [updateInquiryApi] = useUpdateInquiryMutation();
 
   // Toast timer helper
   const showToast = (
@@ -310,13 +343,16 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const deleteCategory = (id: string) => {
+  const deleteCategory = async (id: string) => {
     const target = categories.find((c) => c.id === id || c._id === id);
+    const previous = categories;
     setCategories((prev) => prev.filter((c) => c.id !== id && c._id !== id));
-    showToast(`Category "${target?.name || id}" deleted`, "info");
-
-    if (isBackendConnected) {
-      BackendApi.deleteCategory(id);
+    try {
+      await deleteCategoryApi(id).unwrap();
+      showToast(`Category "${target?.name || "Category"}" deleted`, "info");
+    } catch (err) {
+      setCategories(previous);
+      showToast(apiError(err, `Failed to delete category "${target?.name || id}"`), "error");
     }
   };
 
@@ -373,8 +409,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const deleteProduct = (id: string) => {
+  const deleteProduct = async (id: string) => {
     const target = products.find((p) => p.id === id || p._id === id);
+    const previousProducts = products;
+    const previousCategories = categories;
     setProducts((prev) => prev.filter((p) => p.id !== id && p._id !== id));
 
     if (target?.category) {
@@ -387,9 +425,13 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
-    showToast(`Product "${target?.title || id}" deleted`, "info");
-    if (isBackendConnected) {
-      BackendApi.deleteProduct(id);
+    try {
+      await deleteProductApi(id).unwrap();
+      showToast(`Product "${target?.title || "Product"}" deleted`, "info");
+    } catch (err) {
+      setProducts(previousProducts);
+      setCategories(previousCategories);
+      showToast(apiError(err, `Failed to delete product "${target?.title || id}"`), "error");
     }
   };
 
@@ -423,13 +465,11 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   // ORDER OPERATIONS
   // Refresh RTK-cached order data (daily stats chart, dashboard, order detail)
+  // Product too: cancelling / deleting an order changes product stock
   const refreshOrderStats = () => {
-    dispatch(adminApi.util.invalidateTags(["Order", "Dashboard"]));
+    dispatch(adminApi.util.invalidateTags(["Order", "Dashboard", "Product"]));
   };
 
-  const refreshInquiries = () => {
-    dispatch(adminApi.util.invalidateTags(["Inquiry"]));
-  };
 
   // PATCH /order/update-status/:id  body: { orderStatus?, paymentStatus? }
   const patchOrder = async (
@@ -476,54 +516,63 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const deleteOrder = (id: string) => {
+  // Before: the row vanished even when the API call failed (or was skipped
+  // when the health check was down), then came back on the next refresh.
+  const deleteOrder = async (id: string) => {
     const target = orders.find((o) => o.id === id || o._id === id);
+    const previous = orders;
     setOrders((prev) => prev.filter((o) => o.id !== id && o._id !== id));
-    showToast(`Order #${target?.orderNumber || id} deleted`, "info");
-
-    if (isBackendConnected) {
-      BackendApi.deleteOrder(id).then(refreshOrderStats);
+    try {
+      await deleteOrderApi(target?._id || id).unwrap();
+      showToast(`Order #${target?.orderNumber || id} deleted`, "info");
+      refreshOrderStats();
+    } catch {
+      setOrders(previous);
+      showToast(`Failed to delete order #${target?.orderNumber || id}`, "error");
     }
   };
 
   // INQUIRY OPERATIONS ("Get In Touch")
-  const updateInquiryStatus = (id: string, status: InquiryStatus) => {
+  // Optimistic update, rolled back if the server refuses
+  const patchInquiry = async (
+    id: string,
+    body: Partial<Pick<ContactInquiry, "status" | "adminNotes">>,
+    successMsg: string
+  ) => {
+    const previous = inquiries;
     setInquiries((prev) =>
-      prev.map((i) => {
-        if (i.id === id || i._id === id) {
-          showToast(`Inquiry from "${i.name}" marked as "${status}"`);
-          if (isBackendConnected) {
-            BackendApi.updateInquiry(id, { status }).then(refreshInquiries);
-          }
-          return { ...i, status, updatedAt: new Date().toISOString() };
-        }
-        return i;
-      })
+      prev.map((i) =>
+        i.id === id || i._id === id ? { ...i, ...body, updatedAt: new Date().toISOString() } : i
+      )
     );
+    try {
+      await updateInquiryApi({ id, body }).unwrap();
+      showToast(successMsg);
+    } catch (err) {
+      setInquiries(previous);
+      showToast(apiError(err, "Failed to update inquiry"), "error");
+    }
+  };
+
+  const updateInquiryStatus = (id: string, status: InquiryStatus) => {
+    const i = inquiries.find((x) => x.id === id || x._id === id);
+    patchInquiry(id, { status }, `Inquiry from "${i?.name ?? ""}" marked as "${status}"`);
   };
 
   const updateInquiryNotes = (id: string, adminNotes: string) => {
-    setInquiries((prev) =>
-      prev.map((i) => {
-        if (i.id === id || i._id === id) {
-          showToast("Admin notes saved");
-          if (isBackendConnected) {
-            BackendApi.updateInquiry(id, { adminNotes }).then(refreshInquiries);
-          }
-          return { ...i, adminNotes, updatedAt: new Date().toISOString() };
-        }
-        return i;
-      })
-    );
+    patchInquiry(id, { adminNotes }, "Admin notes saved");
   };
 
-  const deleteInquiry = (id: string) => {
+  const deleteInquiry = async (id: string) => {
     const target = inquiries.find((i) => i.id === id || i._id === id);
+    const previous = inquiries;
     setInquiries((prev) => prev.filter((i) => i.id !== id && i._id !== id));
-    showToast(`Inquiry from "${target?.name || id}" removed`, "info");
-
-    if (isBackendConnected) {
-      BackendApi.deleteInquiry(id).then(refreshInquiries);
+    try {
+      await deleteInquiryApi(id).unwrap();
+      showToast(`Inquiry from "${target?.name || "customer"}" removed`, "info");
+    } catch (err) {
+      setInquiries(previous);
+      showToast(apiError(err, `Failed to delete inquiry from "${target?.name || id}"`), "error");
     }
   };
 

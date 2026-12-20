@@ -18,9 +18,9 @@ export type Category = {
 };
 
 export type ProductSpecifications = {
-  output: string; // e.g. "650 lm"
-  power: string; // e.g. "6W Integrated Warm LED"
-  craft: string; // e.g. "Mouth-blown Amber Glass, Aged Brushed Brass"
+  output?: string; // e.g. "650 lm" (optional)
+  power?: string; // e.g. "6W Integrated Warm LED" (optional)
+  craft?: string; // e.g. "Mouth-blown Amber Glass, Aged Brushed Brass" (optional)
   dimensions?: string; // e.g. "H 38cm × W 24cm × D 24cm"
   warranty?: string; // e.g. "5y Warranty"
   isInsured?: boolean; // e.g. true

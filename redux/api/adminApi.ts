@@ -48,6 +48,26 @@ export type NotificationListData = {
   data: AdminNotification[];
 };
 
+export type AdminCreateOrderBody = {
+  items: { productId: string; quantity: number }[];
+  deliveryDestination: {
+    fullName: string;
+    contactPhone: string;
+    email?: string;
+    city: string;
+    streetAddress: string;
+    orderNotes?: string;
+  };
+  pricing: {
+    deliveryArea: "inside_dhaka" | "outside_dhaka";
+    promoCode?: string;
+    discount?: number;
+  };
+  orderStatus?: "pending" | "confirmed" | "processing" | "shipped" | "delivered";
+  paymentStatus?: "unpaid" | "paid";
+  paymentMethod?: string;
+};
+
 const crud = (path: string, tag: "Category" | "Product" | "Order" | "Inquiry") => ({
   list: { query: (params?: Record<string, any>) => ({ url: `/${path}/get-all`, params }), providesTags: [tag] },
   update: {
@@ -87,8 +107,16 @@ export const adminApi = baseApi.injectEndpoints({
       providesTags: ["Dashboard", "Order", "Product"],
     }),
 
+    // Full history in the admin's timezone, so "All time", the week / month
+    // charts and older dates are complete (the default was only 30 days)
     getDailyOrderStats: b.query<Res<DailyOrderStat[]>, void>({
-      query: () => "/order/daily-stats",
+      query: () => ({
+        url: "/order/daily-stats",
+        params: {
+          startDate: "2020-01-01",
+          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+      }),
       providesTags: ["Dashboard", "Order"],
     }),
 
@@ -132,7 +160,11 @@ export const adminApi = baseApi.injectEndpoints({
       invalidatesTags: ["Category"],
     }),
     updateCategory: b.mutation<Res, { id: string; body: any }>(category.update),
-    deleteCategory: b.mutation<Res, string>(category.remove),
+    // Products / dashboard counts change when a category goes away
+    deleteCategory: b.mutation<Res, string>({
+      ...category.remove,
+      invalidatesTags: ["Category", "Product", "Dashboard"],
+    }),
 
     // Products (category change affects designCount)
     getProducts: b.query<Res<any[]>, Record<string, any> | void>({ ...product.list } as any),
@@ -183,6 +215,11 @@ export const adminApi = baseApi.injectEndpoints({
       invalidatesTags: ["Order", "Dashboard"],
     }),
     deleteOrder: b.mutation<Res, string>(order.remove),
+    // Admin places an order for a customer. Server checks stock and prices.
+    createOrder: b.mutation<Res<any>, AdminCreateOrderBody>({
+      query: (body) => ({ url: "/order/admin-create", method: "POST", body }),
+      invalidatesTags: ["Order", "Dashboard", "Product"],
+    }),
 
     // Contact inquiries
     getInquiries: b.query<Res<any[]>, Record<string, any> | void>({ ...inquiry.list } as any),
@@ -191,7 +228,10 @@ export const adminApi = baseApi.injectEndpoints({
       providesTags: ["Inquiry"],
     }),
     updateInquiry: b.mutation<Res, { id: string; body: any }>(inquiry.update),
-    deleteInquiry: b.mutation<Res, string>(inquiry.remove),
+    deleteInquiry: b.mutation<Res, string>({
+      ...inquiry.remove,
+      invalidatesTags: ["Inquiry", "Dashboard"],
+    }),
 
     // Notifications
     getNotifications: b.query<
@@ -260,6 +300,7 @@ export const {
   useGetOrderQuery,
   useUpdateOrderMutation,
   useDeleteOrderMutation,
+  useCreateOrderMutation,
   useGetInquiriesQuery,
   useGetInquiryQuery,
   useUpdateInquiryMutation,

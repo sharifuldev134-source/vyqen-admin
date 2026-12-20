@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { payableOf } from "../utils/normalizeOrder";
 import { useAdmin } from "../context/AdminContext";
 import { useGetDashboardOverviewQuery } from "../redux/api/adminApi";
 import { Spinner } from "./Spinner";
@@ -340,7 +341,7 @@ export function DashboardOverview({
 
                 <div className="text-right shrink-0">
                   <p className="font-serif text-stone-100 font-medium">
-                    ৳{order.pricing?.totalAmount}
+                    ৳{payableOf(order)}
                   </p>
                   <span
                     className={`inline-block px-2 py-0.5 rounded-full text-[10px] uppercase font-semibold mt-0.5 ${

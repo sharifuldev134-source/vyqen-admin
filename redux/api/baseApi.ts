@@ -3,7 +3,14 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 // export const API_BASE_URL =
 //   process.env.NEXT_PUBLIC_API_URL || "https://vyqen-backend.vercel.app/api/v1";
 
-export const API_BASE_URL = "https://backend.vyqen.org/api/v1";
+// Local dev (`npm run dev`) -> local backend, build/production -> live backend
+const LOCAL_API_BASE_URL = "http://localhost:5008/api/v1";
+const PRODUCTION_API_BASE_URL = "https://backend.vyqen.org/api/v1";
+
+export const API_BASE_URL =
+  process.env.NODE_ENV === "development"
+    ? LOCAL_API_BASE_URL
+    : PRODUCTION_API_BASE_URL;
 
 import { TOKEN_KEY } from "../auth";
 

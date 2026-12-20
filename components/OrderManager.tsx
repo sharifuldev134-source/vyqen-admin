@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import { useAdmin } from "../context/AdminContext";
 import { useGetOrderQuery } from "../redux/api/adminApi";
-import { normalizeOrder } from "../utils/normalizeOrder";
+import { normalizeOrder, payableOf } from "../utils/normalizeOrder";
 import { OrderStatsPanel } from "./OrderStatsPanel";
+import { CreateOrderModal } from "./CreateOrderModal";
 import { Order, OrderStatus, PaymentStatus } from "../types/admin";
 import {
   ShoppingCartIcon,
@@ -17,6 +18,7 @@ import {
   MailIcon,
   MapPinIcon,
   DownloadIcon,
+  PlusIcon,
 } from "./Icons";
 
 const ORDERS_PER_PAGE = 8;
@@ -60,6 +62,7 @@ export function OrderManager() {
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
   const [page, setPage] = useState(1);
+  const [isCreating, setIsCreating] = useState(false);
 
   const query = (localSearch || searchTerm).toLowerCase();
 
@@ -175,6 +178,15 @@ export function OrderManager() {
               <option value="unpaid">Unpaid / COD</option>
               <option value="refunded">Refunded</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => setIsCreating(true)}
+              className="ml-auto lg:ml-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-medium shadow-lg shadow-orange-600/25 cursor-pointer"
+            >
+              <PlusIcon className="w-3.5 h-3.5" />
+              <span>Create Order</span>
+            </button>
           </div>
         </div>
       </div>
@@ -252,12 +264,11 @@ export function OrderManager() {
                   {/* Total Amount */}
                   <td className="py-3 px-4">
                     <div className="font-serif text-stone-100 font-medium">
-                      ৳{order.pricing?.totalAmount}
+                      ৳{payableOf(order)}
                     </div>
                     <div className="text-[10px] text-orange-400/80">
-                      {order.pricing?.deliveryArea === "inside_dhaka"
-                        ? "Dhaka (৳60)"
-                        : "Outside (৳120)"}
+                      incl. {order.pricing?.deliveryArea === "inside_dhaka" ? "Dhaka" : "Outside"} delivery ৳
+                      {order.pricing?.deliveryCharge ?? 0}
                     </div>
                   </td>
 
@@ -291,12 +302,19 @@ export function OrderManager() {
                   <td className="py-3 px-4">
                     <select
                       value={order.orderStatus}
-                      onChange={(e) =>
-                        updateOrderStatus(
-                          order.id || order._id,
-                          e.target.value as OrderStatus
-                        )
-                      }
+                      onChange={(e) => {
+                        const next = e.target.value as OrderStatus;
+                        // Cancelling returns stock; ask first so a mis-click doesn't
+                        if (
+                          next === "cancelled" &&
+                          !window.confirm(
+                            `Cancel order #${order.orderNumber}? Its items will go back into stock.`
+                          )
+                        ) {
+                          return;
+                        }
+                        updateOrderStatus(order.id || order._id, next);
+                      }}
                       className={`text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full border cursor-pointer focus:outline-none ${getStatusBadge(
                         order.orderStatus
                       )}`}
@@ -422,6 +440,15 @@ export function OrderManager() {
         </div>
       )}
 
+      {isCreating && (
+        <CreateOrderModal
+          onClose={() => {
+            setIsCreating(false);
+            setPage(1);
+          }}
+        />
+      )}
+
       {/* ===================== ORDER DETAILS MODAL ===================== */}
       {activeOrder && (
         <div className="fixed inset-0 bg-stone-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
@@ -460,6 +487,16 @@ export function OrderManager() {
               >
                 Payment: {activeOrder.paymentStatus} (
                 {activeOrder.paymentMethod || "COD"})
+              </span>
+              <span className="text-[11px] text-stone-400">
+                Placed{" "}
+                {new Date(activeOrder.createdAt).toLocaleString("en-GB", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </span>
             </div>
 
@@ -557,7 +594,9 @@ export function OrderManager() {
             {/* Financial Summary */}
             <div className="p-4 rounded-2xl bg-stone-950/70 border border-orange-500/15 space-y-1.5 text-xs text-stone-300">
               <div className="flex justify-between">
-                <span className="text-stone-400">Subtotal</span>
+                <span className="text-stone-400">
+                  Subtotal ({activeOrder.items.reduce((a, i) => a + i.quantity, 0)} pcs)
+                </span>
                 <span>৳{activeOrder.pricing?.subtotal}</span>
               </div>
               {activeOrder.pricing?.discount ? (
@@ -573,9 +612,9 @@ export function OrderManager() {
                 <span>৳{activeOrder.pricing?.deliveryCharge}</span>
               </div>
               <div className="pt-2 border-t border-stone-800 flex justify-between font-serif text-base text-stone-100 font-medium">
-                <span>Total Payable</span>
+                <span>Total Payable (incl. delivery)</span>
                 <span className="text-orange-300">
-                  ৳{activeOrder.pricing?.totalAmount}
+                  ৳{payableOf(activeOrder)}
                 </span>
               </div>
             </div>
@@ -606,8 +645,8 @@ export function OrderManager() {
 
       {/* ===================== PRINT INVOICE SLIP MODAL ===================== */}
       {printingOrder && (
-        <div className="fixed inset-0 bg-stone-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-white text-stone-900 rounded-3xl max-w-xl w-full p-8 space-y-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+        <div className="print-overlay fixed inset-0 bg-stone-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="print-area bg-white text-stone-900 rounded-3xl max-w-xl w-full p-8 space-y-6 shadow-2xl overflow-y-auto max-h-[90vh]">
             <div className="flex items-center justify-between pb-4 border-b border-stone-200">
               <div>
                 <h2 className="font-serif text-2xl font-bold tracking-tight text-stone-950">
@@ -681,12 +720,12 @@ export function OrderManager() {
               ) : null}
               <p>Delivery Fee: ৳{printingOrder.pricing?.deliveryCharge}</p>
               <p className="font-serif text-lg font-bold text-stone-950 pt-2 border-t">
-                Total Due: ৳{printingOrder.pricing?.totalAmount}
+                Total Due: ৳{payableOf(printingOrder)}
               </p>
             </div>
 
             {/* Print Controls */}
-            <div className="pt-4 flex items-center justify-between border-t border-stone-200">
+            <div className="no-print pt-4 flex items-center justify-between border-t border-stone-200">
               <button
                 onClick={() => setPrintingOrder(null)}
                 className="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-xs text-stone-800 transition-colors"

@@ -59,3 +59,15 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #ea580c;
 }
+
+/* Print only the invoice slip, not the dashboard behind it */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-overlay { position: static; background: none; backdrop-filter: none; padding: 0; }
+  .print-area {
+    position: absolute; left: 0; top: 0; width: 100%; max-width: none;
+    max-height: none; overflow: visible; box-shadow: none; border-radius: 0;
+  }
+  .no-print { display: none !important; }
+}
